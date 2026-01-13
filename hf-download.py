@@ -1,3 +1,4 @@
+"""HuggingFace model downloader with GUI and command-line support."""
 import sys
 import os
 import threading
@@ -11,9 +12,10 @@ import ctypes
 HF_TOKEN = None  # Token will be provided via command line or environment variable
 
 class DownloadThread(threading.Thread):
+    """Logic for downloading files in a separate thread."""
     def __init__(self, repo_id, output_dir, progress_callback, stop_event, done_callback):
         super().__init__()
-        self.repo_id = repo_id
+        self.repo_id = clean_repo_id(repo_id)
         self.output_dir = output_dir
         self.progress_callback = progress_callback
         self.stop_event = stop_event
@@ -37,6 +39,7 @@ class DownloadThread(threading.Thread):
             self.done_callback(error=str(e))
 
 def gui():
+    """Start the GUI for downloading models."""
     root = tk.Tk()
     root.title("HuggingFace Download")
 
@@ -172,6 +175,7 @@ def gui():
     root.mainloop()
 
 def parse_args():
+    """Parse command line arguments."""
     parser = argparse.ArgumentParser(description="HuggingFace model downloader")
     parser.add_argument("--token", required=False, help="HuggingFace access token")
     parser.add_argument(
@@ -180,6 +184,19 @@ def parse_args():
         help="HuggingFace model repository (repo/model). If not provided, GUI mode is used.",
     )
     return parser.parse_args()
+
+def clean_repo_id(repo_id: str) -> str:
+    """
+    In case a full URL is provided, extract just the repo/model part.
+
+    :param repo_id: The repository ID or URL
+    :type repo_id: str
+    :return: The cleaned repository ID
+    :rtype: str
+    """
+    if repo_id.startswith("https://huggingface.co/"):
+        repo_id = repo_id[len("https://huggingface.co/") :]
+    return repo_id
 
 def main():
     global HF_TOKEN  # ensure we set the module-level token
@@ -203,11 +220,14 @@ def main():
         cmdline(args.repo)
 
 def cmdline(repo_id: str):
+    repo_id = clean_repo_id(repo_id)
+    
     output_dir = os.path.join(os.getcwd(), repo_id.replace("/", "_"))
     # No asynchronous handling in CLI mode
     login(token=HF_TOKEN)
     files = list_repo_files(repo_id)
     os.makedirs(output_dir, exist_ok=True)
+
     for file in files:
         file_path = hf_hub_download(repo_id=repo_id, filename=file, cache_dir=output_dir)
         print(f"Downloaded: {file_path}")
